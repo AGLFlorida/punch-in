@@ -1,16 +1,14 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useClientValue } from '@/lib/useClientValue';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const isStubActive = () => !!(window as any).__TP_STUB_ACTIVE;
 
 export default function DevBadge() {
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    // Check after mount if the stub has activated
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const isActive = !!(window as any).__TP_STUB_ACTIVE;
-    setActive(isActive);
-  }, []);
+  // The stub sets its flag in an effect; React re-reads the value after mount and picks it up
+  const active = useClientValue(isStubActive, false);
 
   if (!active) return null;
 

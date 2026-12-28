@@ -32,12 +32,13 @@ Key facts for an AI code assistant working in this repo
 
 - Dev ergonomics additions (new in this branch):
   - Dev stub: `src/renderer/components/DevTPStub.tsx` provides an in-browser fake `window.tp` implementation for running the renderer standalone. It activates only when `window.tp` is not already present. Use it to prototype UI interactions without starting Electron.
-  - Sidebar UI state persistence: The sidebar collapsed/expanded state is persisted using `localStorage` in the renderer. Use `useState` with a `useEffect` to read/write state, ensuring hydration consistency and persistence across navigation.
+  - Sidebar UI state persistence: The sidebar collapsed/expanded state is persisted using `localStorage` in the renderer. Use the `useStoredFlag` hook (`src/renderer/lib/useStoredFlag.ts`), which stays hydration safe and persists across navigation.
   - Sidebar SVG icons: For sidebar navigation, use inline SVG components with `fill="currentColor"` so icons inherit the parent color (active/inactive state). Icons and text are horizontally aligned with a small gap, and the gap disappears when collapsed. Do not use Next.js `Image` for SVGs if you need dynamic color changes. If using custom SVGs, ensure the path data matches the viewBox and is visible in the rendered area.
   - Electron/Next.js asset loading: When packaging, set `assetPrefix: 'app://-/'` in `next.config.js` so static assets resolve correctly via Electron's custom protocol.
+  - Effects and state: `react-hooks/set-state-in-effect` is a lint error. Calculate derived values during render, read browser-only values with `useClientValue` or `useStoredFlag`, and load IPC data with `useIpcData` (all in `src/renderer/lib`).
   - UI state persistence: For simple per-user UI preferences (theme, sidebar, etc.), prefer `localStorage` in Electron renderer. Use React context only for session-scoped state sharing.
     - The stub sets `window.__TP_STUB_ACTIVE = true` so components can detect stub mode for UX hints.
-  - Dev badge: `src/renderer/components/DevBadge.tsx` shows a small indicator when the stub is active. It uses `useEffect` and `useState` to check the stub flag after mount for reliable detection.
+  - Dev badge: `src/renderer/components/DevBadge.tsx` shows a small indicator when the stub is active. It reads the stub flag with `useClientValue`, which checks again after mount.
   - Guarded calls: renderer pages defensively call `window.tp` with optional chaining or runtime checks to avoid errors in standalone mode.
   - Select controls: All `<select>` elements use controlled `value` props. After loading from the DB, ensure all IDs (e.g., `company_id`) are numbers for correct selection. Avoid type sniffing in render; normalize data after load if needed.
   - NotifyBox: Use `NotifyBox` for in-app notifications (see `configure/page.tsx`).

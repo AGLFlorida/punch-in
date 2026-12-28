@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CompanyModel } from '../../../main/services/company';
 import type { ProjectModel } from '../../../main/services/project';
@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { TrashIcon } from '@/components/CustomImage';
 import { useNavigationGuard } from '@/components/NavigationGuard';
 import { LS_POMODORO_MODE, ROUND_15_KEY } from '@/lib/constants';
+import { useStoredFlag } from '@/lib/useStoredFlag';
 
 /** UI-only extension: _tempId gives unsaved companies a stable React key. */
 type UICompanyModel = CompanyModel & { _tempId?: number };
@@ -18,20 +19,32 @@ type SavedSnapshot = {
   projects: ProjectModel[];
 };
 
+// Read companies and projects from the DB
+const fetchSelectables = async (): Promise<SavedSnapshot> => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const cos = (typeof window !== 'undefined' && (window as any).tp && (window as any).tp.getCompanyList) ? await (window as any).tp.getCompanyList() : [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const projs = (typeof window !== 'undefined' && (window as any).tp && (window as any).tp.getProjectList) ? await (window as any).tp.getProjectList() : [];
+
+  return { companies: cos, projects: projs };
+};
+
+// Deep copy, so later edits do not alter the saved state being compared against
+const toSnapshot = (data: SavedSnapshot): SavedSnapshot => JSON.parse(JSON.stringify(data));
+
 export default function ConfigurePage() {
   const router = useRouter();
   const { registerGuard, unregisterGuard } = useNavigationGuard();
   const tempIdCounter = useRef(0);
   const [companies, setCompanies] = useState<UICompanyModel[]>([]);
   const [projects, setProjects] = useState<ProjectModel[]>([]);
-  const [roundToNearest15, setRoundToNearest15] = useState<boolean>(false);
+  const [roundToNearest15, setRoundToNearest15] = useStoredFlag(ROUND_15_KEY);
   const [deletedCompanies, setDeletedCompanies] = useState<UICompanyModel[]>([]);
   const [deletedProjects, setDeletedProjects] = useState<ProjectModel[]>([]);
   const [didSave, setDidSave] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
-  const savedSnapshotRef = useRef<SavedSnapshot | null>(null);
-  const [pomodoroEnabled, setPomodoroEnabled] = useState<boolean>(false);
+  const [savedSnapshot, setSavedSnapshot] = useState<SavedSnapshot | null>(null);
+  const [pomodoroEnabled, setPomodoroEnabled] = useStoredFlag(LS_POMODORO_MODE);
   const [confirmDialog, setConfirmDialog] = useState<{
     isOpen: boolean;
     type: 'company' | 'project' | null;
@@ -70,8 +83,7 @@ export default function ConfigurePage() {
 
   // Check if there are unsaved changes
   const hasChanges = (): boolean => {
-    const snapshot = savedSnapshotRef.current;
-    if (!snapshot) {
+    if (!savedSnapshot) {
       // No snapshot means data hasn't loaded yet, no changes
       return false;
     }
@@ -82,23 +94,19 @@ export default function ConfigurePage() {
     }
 
     // Compare companies
-    if (!arraysEqual(companies, snapshot.companies, companyEqual)) {
+    if (!arraysEqual(companies, savedSnapshot.companies, companyEqual)) {
       return true;
     }
 
     // Compare projects
-    if (!arraysEqual(projects, snapshot.projects, projectEqual)) {
+    if (!arraysEqual(projects, savedSnapshot.projects, projectEqual)) {
       return true;
     }
 
     return false;
   };
 
-  // Update hasUnsavedChanges when state changes
-  useEffect(() => {
-    const hasChangesFlag = hasChanges();
-    setHasUnsavedChanges(hasChangesFlag);
-  }, [companies, projects, deletedCompanies, deletedProjects]);
+  const hasUnsavedChanges = hasChanges();
 
   // Register navigation guard
   // Use a ref to always get the latest hasUnsavedChanges value
@@ -130,27 +138,6 @@ export default function ConfigurePage() {
       unregisterGuard();
     };
   }, [registerGuard, unregisterGuard]);
-
-  // Load pomodoro mode from localStorage on mount
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const stored = localStorage.getItem(LS_POMODORO_MODE);
-    setPomodoroEnabled(stored === 'true');
-  }, []);
-
-  const handlePomodoroToggle = (enabled: boolean) => {
-    setPomodoroEnabled(enabled);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(LS_POMODORO_MODE, String(enabled));
-    }
-  };
-
-  const handleRoundToNearest15Change = (checked: boolean) => {
-    setRoundToNearest15(checked);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(ROUND_15_KEY, String(checked));
-    }
-  };
 
   const addCompany = () => {
     const tempId = ++tempIdCounter.current;
@@ -235,34 +222,23 @@ export default function ConfigurePage() {
     setConfirmDialog({ isOpen: false, type: null, index: null, name: '' });
   };
 
+  const applySelectables = useCallback((data: SavedSnapshot) => {
+    setCompanies(data.companies);
+    setProjects(data.projects);
+    // Store snapshot after initial load so unchanged data isn't considered "unsaved"
+    setSavedSnapshot((prev) => prev ?? toSnapshot(data));
+  }, []);
+
   // (Re)load companies and projects from DB to update UI
-  const loadSelectables = async (): Promise<{ companies: CompanyModel[]; projects: ProjectModel[] }> => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const cos = (typeof window !== 'undefined' && (window as any).tp && (window as any).tp.getCompanyList) ? await (window as any).tp.getCompanyList() : [];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const projs = (typeof window !== 'undefined' && (window as any).tp && (window as any).tp.getProjectList) ? await (window as any).tp.getProjectList() : [];
-
-      setCompanies(cos);
-      setProjects(projs);
-
-      // Store snapshot after initial load so unchanged data isn't considered "unsaved"
-      if (!savedSnapshotRef.current) {
-        savedSnapshotRef.current = {
-          companies: JSON.parse(JSON.stringify(cos)),
-          projects: JSON.parse(JSON.stringify(projs)),
-        };
-      }
-
-      return { companies: cos, projects: projs };
-  }
+  const loadSelectables = async (): Promise<SavedSnapshot> => {
+    const data = await fetchSelectables();
+    applySelectables(data);
+    return data;
+  };
 
   useEffect(() => {
-    loadSelectables();
-    // Load persisted rounding preference
-    if (typeof window !== 'undefined') {
-      setRoundToNearest15(localStorage.getItem(ROUND_15_KEY) === 'true');
-    }
-  }, []);
+    fetchSelectables().then(applySelectables).catch(console.error);
+  }, [applySelectables]);
 
   const onSave = async () => {
     // Block save when unassigned projects exist to prevent silent data loss.
@@ -295,11 +271,7 @@ export default function ConfigurePage() {
       // Load fresh data from DB and use it to update snapshot
       // This ensures the snapshot matches what's actually in the DB after save
       const loaded = await loadSelectables();
-      savedSnapshotRef.current = {
-        companies: JSON.parse(JSON.stringify(loaded.companies)),
-        projects: JSON.parse(JSON.stringify(loaded.projects)),
-      };
-      setHasUnsavedChanges(false);
+      setSavedSnapshot(toSnapshot(loaded));
       setDidSave(true);
     } catch (e) {
       console.error(e);
@@ -309,9 +281,8 @@ export default function ConfigurePage() {
   const handleConfirmUnsavedNavigation = () => {
     const href = unsavedChangesDialog.pendingNavigation;
     if (href) {
-      // Clear unsaved changes flag and snapshot
-      setHasUnsavedChanges(false);
-      savedSnapshotRef.current = null;
+      // Clear the snapshot, which also clears the unsaved changes flag
+      setSavedSnapshot(null);
       // Navigate to the intended destination
       router.push(href);
     }
@@ -484,7 +455,7 @@ export default function ConfigurePage() {
               <input
                 type="checkbox"
                 checked={roundToNearest15}
-                onChange={(e) => handleRoundToNearest15Change(e.target.checked)}
+                onChange={(e) => setRoundToNearest15(e.target.checked)}
               />
               Round reported durations to nearest 15 minutes
             </label>
@@ -566,7 +537,7 @@ export default function ConfigurePage() {
               data-testid="pomodoro-toggle"
               type="checkbox"
               checked={pomodoroEnabled}
-              onChange={(e) => handlePomodoroToggle(e.target.checked)}
+              onChange={(e) => setPomodoroEnabled(e.target.checked)}
               style={{ width: 16, height: 16, cursor: 'pointer' }}
             />
             <span style={{ fontSize: 14 }}>

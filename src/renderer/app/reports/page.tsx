@@ -1,54 +1,41 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { msToHMS, roundToNearest15Min } from '@/lib/time';
 import { aggregateByWeek } from '@/lib/reports';
 import { ROUND_15_KEY } from '@/lib/constants';
+import { useIpcData } from '@/lib/useIpcData';
+import { useStoredFlag } from '@/lib/useStoredFlag';
 import type { ReportModel } from '../../../main/services/report';
 import type { WeeklyReportRow } from '@/lib/reports';
 
 type SortColumn = 'company_name' | 'project_name' | 'task_name' | 'day' | 'total_seconds';
 type SortDirection = 'asc' | 'desc';
 
+const NO_ROWS: ReportModel[] = [];
+
 export default function ReportsPage() {
-  const [rows, setRows] = useState<ReportModel[]>([]);
-  const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [sortColumn, setSortColumn] = useState<SortColumn>('day');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [wtdMode, setWtdMode] = useState<boolean>(false);
   const [showDeleted, setShowDeleted] = useState<boolean>(false);
-  const [roundDurations, setRoundDurations] = useState<boolean>(false);
+  const [roundDurations] = useStoredFlag(ROUND_15_KEY);
   const [roundTotal, setRoundTotal] = useState<boolean>(false);
 
-  const load = async () => {
-    try {
-      const data = (typeof window !== 'undefined' && window.tp?.getReport) 
-        ? await window.tp.getReport(showDeleted) 
-        : [];
-      setRows(data);
-      //console.log(data);
-      
-      // Extract unique companies for filter dropdown
-      const uniqueCompanies = Array.from(new Set(data.map((r: ReportModel) => r?.company_name).filter(Boolean)));
-      setCompanies(uniqueCompanies as string[]);
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  const fetchRows = useCallback(async (): Promise<ReportModel[]> => (
+    (typeof window !== 'undefined' && window.tp?.getReport)
+      ? await window.tp.getReport(showDeleted)
+      : []
+  ), [showDeleted]);
+  const { data: rows, reload: load } = useIpcData(fetchRows, NO_ROWS);
 
-  useEffect(() => {
-    load();
-    //console.log("CALLED LOAD")
-    //window.tp.onSessionsUpdated(load);
-  }, [showDeleted]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setRoundDurations(localStorage.getItem(ROUND_15_KEY) === 'true');
-    }
-  }, []);
+  // Extract unique companies for filter dropdown
+  const companies = useMemo(
+    () => Array.from(new Set(rows.map((r: ReportModel) => r?.company_name).filter(Boolean))) as string[],
+    [rows],
+  );
 
   // Filter and sort rows
   const filteredAndSortedRows = useMemo(() => {

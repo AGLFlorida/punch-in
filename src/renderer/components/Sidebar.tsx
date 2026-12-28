@@ -6,13 +6,14 @@ import Image from 'next/image';
 import { useState, useEffect, useRef, type PropsWithChildren } from 'react';
 import { ClockIcon, GearIcon, ReportIcon, ListIcon, InfoIcon } from './CustomImage';
 import { useNavigationGuard } from './NavigationGuard';
+import { useStoredFlag } from '@/lib/useStoredFlag';
 
 type SidebarProps = PropsWithChildren<object>;
 
 export default function Sidebar({ children }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState<boolean>(false);
+  const [collapsed, setCollapsed] = useStoredFlag('sidebarCollapsed');
   const { checkGuard } = useNavigationGuard();
   
   // Normalize pathname: /index.html should be treated as /
@@ -84,21 +85,6 @@ export default function Sidebar({ children }: SidebarProps) {
   const isSessionsActive = !isAboutActive && !isTimerActive && !isReportsActive && currentPath.startsWith('/sessions');
   const isConfigureActive = !isAboutActive && !isTimerActive && !isReportsActive && !isSessionsActive && currentPath.startsWith('/configure');
   
-
-  // Load collapsed state from localStorage after mount
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const stored = window.localStorage.getItem('sidebarCollapsed');
-      if (stored !== null) setCollapsed(stored === 'true');
-    }
-  }, []);
-
-  // Save collapsed state to localStorage whenever it changes
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('sidebarCollapsed', collapsed ? 'true' : 'false');
-    }
-  }, [collapsed]);
 
   return (
     <div className={collapsed ? 'collapsed' : ''}>
