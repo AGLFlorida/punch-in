@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { msToHMS, toLocalDateString } from '@/lib/time';
 import { TrashIcon } from '@/components/CustomImage';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NotifyBox } from '@/components/Notify';
+import { useIpcData } from '@/lib/useIpcData';
 
 /**
  * Session detail model for the Sessions page UI.
@@ -24,9 +25,15 @@ type SessionDetailModel = {
 type SortColumn = 'company_name' | 'project_name' | 'task_name' | 'start_time' | 'end_time' | 'duration_ms';
 type SortDirection = 'asc' | 'desc';
 
+const NO_ROWS: SessionDetailModel[] = [];
+
+const fetchRows = async (): Promise<SessionDetailModel[]> => (
+  (typeof window !== 'undefined' && window.tp?.getAllSessionsWithDetails)
+    ? await window.tp.getAllSessionsWithDetails()
+    : []
+);
+
 export default function SessionsPage() {
-  const [rows, setRows] = useState<SessionDetailModel[]>([]);
-  const [companies, setCompanies] = useState<string[]>([]);
   const [selectedCompany, setSelectedCompany] = useState<string>('');
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [sortColumn, setSortColumn] = useState<SortColumn>('start_time');
@@ -38,24 +45,13 @@ export default function SessionsPage() {
   });
   const [error, setError] = useState<{ title: string; body?: string } | null>(null);
 
-  const load = async () => {
-    try {
-      const data = (typeof window !== 'undefined' && window.tp?.getAllSessionsWithDetails) 
-        ? await window.tp.getAllSessionsWithDetails() 
-        : [];
-      setRows(data);
-      
-      // Extract unique companies for filter dropdown
-      const uniqueCompanies = Array.from(new Set(data.map((r: SessionDetailModel) => r?.company_name).filter(Boolean)));
-      setCompanies(uniqueCompanies as string[]);
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  const { data: rows, reload: load } = useIpcData(fetchRows, NO_ROWS);
 
-  useEffect(() => {
-    load();
-  }, []);
+  // Extract unique companies for filter dropdown
+  const companies = useMemo(
+    () => Array.from(new Set(rows.map((r: SessionDetailModel) => r?.company_name).filter(Boolean))) as string[],
+    [rows],
+  );
 
   // Filter and sort rows
   const filteredAndSortedRows = useMemo(() => {

@@ -8,6 +8,7 @@ import type { ProjectModel } from '../../../main/services/project';
 import { NotifyBox } from '@/components/Notify';
 import { PomodoroModal } from '@/components/PomodoroModal';
 import { LS_POMODORO_MODE } from '@/lib/constants';
+import { useClientValue } from '@/lib/useClientValue';
 
 type ProjectNames = {
   [key: number]: string;
@@ -169,7 +170,6 @@ export default function TimerPage() {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [startTs, setStartTs] = useState<number | null>(null);
   const elapsedInterval = useRef<NodeJS.Timeout | null>(null);
-  const [elapsedTs, setElapsedTs] = useState<number>(0);
   const [wallClock, setWallClock] = useState<string>('');
   const [error, setError] = useState<{ title: string; body?: string } | null>(null);
 
@@ -195,12 +195,14 @@ export default function TimerPage() {
   // The ref gives handlers the latest task synchronously; the state copy is what render reads.
   const currentTask = useRef<TaskModel>(null);
   const [renderedTask, setRenderedTask] = useState<TaskModel | null>(null);
-  const setCurrentTask = (t: TaskModel) => {
+  const setCurrentTask = useCallback((t: TaskModel) => {
     currentTask.current = t;
     setRenderedTask(t);
-  }
-  // Upper bound for the end-time input. Held in state so render stays pure.
+  }, []);
+  // The clock as render sees it: drives elapsed time and bounds the end-time input.
   const [nowMs, setNowMs] = useState<number>(0);
+  const elapsedTs = isRunning && startTs !== null ? Math.max(0, nowMs - startTs) : 0;
+  const mounted = useClientValue(() => true, false);
   // Tracks whether the initial async load has completed so the persistence
   // effect does not overwrite localStorage before the restore has run.
   const initialLoadDone = useRef(false);
@@ -209,7 +211,7 @@ export default function TimerPage() {
    * Apply a computed restoration result to component state.
    * Defined inside the component so it can close over the state setters.
    */
-  const applyRestoredSelection = (saved: SavedTimerSelection | null, tasks: TaskModel[], projects: ProjectModel[]) => {
+  const applyRestoredSelection = useCallback((saved: SavedTimerSelection | null, tasks: TaskModel[], projects: ProjectModel[]) => {
     if (!saved) {
       setSelectedTaskId('');
       setSelectedProjectId('');
@@ -221,7 +223,7 @@ export default function TimerPage() {
     setTaskName(restored.taskName);
     toggleNewTask(restored.newTask);
     if (restored.currentTask) setCurrentTask(restored.currentTask);
-  };
+  }, [setCurrentTask]);
 
   // const getProjectName = (id: number): string => {
   //   const proj: ProjectModel[] = projects.filter((p: ProjectModel) => p.id === id);
@@ -311,7 +313,7 @@ export default function TimerPage() {
     return () => {
       clearInterval(wallClockInterval);
     };
-  }, []);
+  }, [applyRestoredSelection, setCurrentTask]);
 
   // Persist selection to localStorage so it survives navigation.
   // Guard with initialLoadDone so the first empty-state render does not
@@ -344,7 +346,6 @@ export default function TimerPage() {
           if (stopped) {
             setIsRunning(false);
             setStartTs(null);
-            setElapsedTs(0);
           }
           return stopped;
         }
@@ -355,7 +356,6 @@ export default function TimerPage() {
           // Only update UI state after successful stop
           setIsRunning(false);
           setStartTs(null);
-          setElapsedTs(0);
           // Reset pomodoro state on stop
           pomodoroWorkStartTs.current = null;
           pomodoroAlertShown.current = false;
@@ -384,7 +384,6 @@ export default function TimerPage() {
           console.info("Stop returned false - no open sessions found, updating UI state");
           setIsRunning(false);
           setStartTs(null);
-          setElapsedTs(0);
           pomodoroWorkStartTs.current = null;
           pomodoroAlertShown.current = false;
           pomodoroBreakStartTs.current = null;
@@ -396,7 +395,6 @@ export default function TimerPage() {
         // No IPC available - can't actually stop, but update UI optimistically
         setIsRunning(false);
         setStartTs(null);
-        setElapsedTs(0);
         pomodoroWorkStartTs.current = null;
         pomodoroAlertShown.current = false;
         pomodoroBreakStartTs.current = null;
@@ -426,11 +424,13 @@ export default function TimerPage() {
         clearInterval(elapsedInterval.current);
       }
 
+      lastAutoStopCheck.current = 0;
+
       // Update elapsed time every second
-      elapsedInterval.current = setInterval(() => {
+      const tick = () => {
         const now = Date.now();
         const elapsed = now - startTs;
-        setElapsedTs(elapsed);
+        setNowMs(now);
 
         // Check for 24-hour auto-stop (check every minute to avoid excessive checks)
         const timeSinceLastCheck = now - lastAutoStopCheck.current;
@@ -459,38 +459,27 @@ export default function TimerPage() {
             setShowPomodoroModal(true);
           }
         }
-      }, 1000);
+      };
+      elapsedInterval.current = setInterval(tick, 1000);
+      // Initial update, which also auto-stops a timer already past 24 hours
+      const initialTick = setTimeout(tick, 0);
 
-      // Initial update
-      const initialElapsed = Date.now() - startTs;
-      setElapsedTs(initialElapsed);
-      lastAutoStopCheck.current = Date.now();
-
-      // Check immediately if already past 24 hours
-      if (initialElapsed >= TWENTY_FOUR_HOURS_MS) {
-        console.warn("Timer has been running for 24+ hours, auto-stopping");
-        // Don't show error notification for auto-stop (silent failure is acceptable)
-        performStop(false).catch(err => {
-          console.error("Failed to auto-stop timer:", err);
-        });
-      }
+      return () => {
+        clearTimeout(initialTick);
+        if (elapsedInterval.current) {
+          clearInterval(elapsedInterval.current);
+          elapsedInterval.current = null;
+        }
+      };
     } else {
       if (elapsedInterval.current) {
         clearInterval(elapsedInterval.current);
         elapsedInterval.current = null;
       }
       if (!isRunning) {
-        setElapsedTs(0);
         lastAutoStopCheck.current = 0;
       }
     }
-
-    return () => {
-      if (elapsedInterval.current) {
-        clearInterval(elapsedInterval.current);
-        elapsedInterval.current = null;
-      }
-    };
   }, [isRunning, startTs, performStop]);
 
   const onStart = async () => {
@@ -707,9 +696,6 @@ export default function TimerPage() {
     pomodoroBreakStartTs.current = null;
     setShowPomodoroModal(false);
   }, []);
-
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => { setMounted(true); }, []);
 
   return (
     <>

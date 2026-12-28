@@ -104,8 +104,6 @@ export default defineConfig([
     files: ["src/**/*.{js,jsx,ts,tsx}"],
     extends: [reactHooks.configs.flat.recommended],
     rules: {
-      // Advisory only: loading localStorage and IPC data in effects is an established pattern here.
-      "react-hooks/set-state-in-effect": "warn",
       "no-restricted-syntax": ["error", ...a11yRules]
     }
   },
