@@ -47,6 +47,13 @@ jobs:
             echo "is_prerelease=false" >> $GITHUB_OUTPUT
           fi
 
+      # The release tag is the source of truth for the version. This edit is never
+      # committed; it only affects what is built later in this job.
+      - name: Stamp version
+        env:
+          NEW_VERSION: ${{ steps.validate_version.outputs.new_version }}
+        run: npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version
+
       - name: Check for tag conflicts
         env:
           GH_TOKEN: ${{ github.token }}
