@@ -1,7 +1,6 @@
 {
   "name": "punch-in",
   "version": "0.0.0-development",
-  "build": 2,
   "description": "A tiny Electron app to punch in/out per project, with a Mac menu bar (tray) item showing the current project and elapsed time, plus a simple 2-screen UI (Timer & Reports).",
   "main": "dist/main/index.js",
   "scripts": {
@@ -70,6 +69,7 @@
   },
   "overrides": {
     "glob": "^14",
+    "parse5": "^8.1.1",
     "@electron/rebuild": {
       "node-gyp": "^13.2.0"
     },
