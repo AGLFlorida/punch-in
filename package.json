@@ -60,13 +60,14 @@
     "ts-jest": "^29.4.4",
     "typescript-eslint": "^8.45.0"
   },
-  "packageManager": "npm@10.9.2",
+  "packageManager": "npm@11.20.0",
   "allowScripts": {
     "@parcel/watcher": true,
     "better-sqlite3": true,
-    "electron": true
+    "electron": true,
+    "fsevents@2.3.3": true
   },
   "overrides": {
-    "glob": "^13.0.6"
+    "glob": "^14"
   }
 }
