@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
-import { msToHMS } from '@/lib/time';
+import { msToHMS, toLocalDateString } from '@/lib/time';
 import { TrashIcon } from '@/components/CustomImage';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NotifyBox } from '@/components/Notify';
@@ -70,8 +70,8 @@ export default function SessionsPage() {
     // (sessions that start on the date, end on the date, or span across the date)
     if (selectedDate) {
       filtered = filtered.filter(r => {
-        const startDate = new Date(r.start_time).toISOString().split('T')[0];
-        const endDate = r.end_time ? new Date(r.end_time).toISOString().split('T')[0] : null;
+        const startDate = toLocalDateString(new Date(r.start_time));
+        const endDate = r.end_time ? toLocalDateString(new Date(r.end_time)) : null;
         
         // Include if session starts on selected date
         if (startDate === selectedDate) return true;

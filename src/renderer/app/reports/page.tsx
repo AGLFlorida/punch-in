@@ -20,6 +20,7 @@ export default function ReportsPage() {
   const [wtdMode, setWtdMode] = useState<boolean>(false);
   const [showDeleted, setShowDeleted] = useState<boolean>(false);
   const [roundDurations, setRoundDurations] = useState<boolean>(false);
+  const [roundTotal, setRoundTotal] = useState<boolean>(false);
 
   const load = async () => {
     try {
@@ -98,6 +99,14 @@ export default function ReportsPage() {
 
     return sorted;
   }, [rows, selectedCompany, selectedDate, sortColumn, sortDirection, wtdMode]);
+
+  // Seconds as shown in a row (honors the global rounding setting)
+  const displaySeconds = (r: ReportModel) =>
+    roundDurations ? roundToNearest15Min(r?.total_seconds ?? 0) : (r?.total_seconds ?? 0);
+
+  // Day totals: sum of exactly the rows on screen, so every active filter applies
+  const showTotals = Boolean(selectedDate) && !wtdMode && filteredAndSortedRows.length > 0;
+  const totalSeconds = filteredAndSortedRows.reduce((sum, r) => sum + displaySeconds(r), 0);
 
   const handleSort = (column: SortColumn) => {
     if (sortColumn === column) {
@@ -201,7 +210,7 @@ export default function ReportsPage() {
                 <td>{r?.project_name}</td>
                 {!wtdMode && <td>{r?.task_name}</td>}
                 <td>{r?.day}</td>
-                <td>{msToHMS((roundDurations ? roundToNearest15Min(r?.total_seconds ?? 0) : (r?.total_seconds ?? 0)) * 1000)}</td>
+                <td>{msToHMS(displaySeconds(r) * 1000)}</td>
               </tr>
             ))}
             {filteredAndSortedRows.length === 0 && (
@@ -210,6 +219,27 @@ export default function ReportsPage() {
               </tr>
             )}
           </tbody>
+          {showTotals && (
+            <tfoot>
+              <tr style={{ fontWeight: 600 }}>
+                <td>Totals</td>
+                <td colSpan={3}>
+                  {/* Rows are already rounded when the global setting is on, so the box is locked */}
+                  <label style={{ marginBottom: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={roundDurations || roundTotal}
+                      disabled={roundDurations}
+                      onChange={(e) => setRoundTotal(e.target.checked)}
+                      style={{ margin: 0, width: 'auto' }}
+                    />
+                    Round to nearest 15 min
+                  </label>
+                </td>
+                <td>{msToHMS((roundTotal ? roundToNearest15Min(totalSeconds) : totalSeconds) * 1000)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
     </>

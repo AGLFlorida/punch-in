@@ -6,6 +6,7 @@ import type { ProjectModel } from '../../main/services/project';
 import type { TaskModel } from '../../main/services/task';
 import type { SessionModel } from '../../main/services/session';
 import type { ReportModel } from '../../main/services/report';
+import { toLocalDateString } from '@/lib/time';
 
 // TODO this could be tied more closely to the actual functionality but this bridges us for now.
 
@@ -171,7 +172,7 @@ export default function DevTPStub() {
         sessions.forEach(s => {
           const project = projects.find(p => p.id === s.task?.project_id);
           const company = companies.find(c => c.id === project?.company_id);
-          const day = s.start_time?.toISOString().slice(0, 10) ?? '';
+          const day = s.start_time ? toLocalDateString(s.start_time) : '';
           const key = [
             company?.name ?? 'Unknown Company',
             project?.name ?? 'Unknown Project',
