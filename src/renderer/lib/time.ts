@@ -4,6 +4,14 @@ export function roundToNearest15Min(seconds: number): number {
   return Math.round(seconds / quarterHour) * quarterHour;
 }
 
+/** Format a date as YYYY-MM-DD in local time (`toISOString` would give the UTC day). */
+export function toLocalDateString(date: Date): string {
+  const yyyy = date.getFullYear();
+  const mm = `${date.getMonth() + 1}`.padStart(2, '0');
+  const dd = `${date.getDate()}`.padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export function msToHMS(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const hh = String(Math.floor(s / 3600)).padStart(2, '0');

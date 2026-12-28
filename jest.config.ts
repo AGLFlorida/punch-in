@@ -1,5 +1,8 @@
 import type { Config } from 'jest';
 
+// Fixed non-UTC zone so tests catch UTC/local day mix-ups on any machine
+process.env.TZ = 'America/Los_Angeles';
+
 const config: Config = {
   preset: 'ts-jest',
   testEnvironment: 'node',

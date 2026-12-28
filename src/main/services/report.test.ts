@@ -33,6 +33,33 @@ describe('ReportService', () => {
     db.close();
   });
 
+  describe('local calendar days', () => {
+    // Jest runs in America/Los_Angeles; these instants are on a different day in UTC
+    const insert = (start: Date, end: Date) =>
+      db.prepare('INSERT INTO session (task_id, start_time, end_time) VALUES (?, ?, ?)')
+        .run(testTaskId, start.getTime(), end.getTime());
+
+    const days = (includeDeleted: boolean) =>
+      service.get(includeDeleted)
+        .map(r => [r.day, r.total_seconds])
+        .sort();
+
+    test.each([false, true])('keeps an evening session on its local day (includeDeleted=%s)', (includeDeleted) => {
+      insert(new Date(2026, 2, 2, 20, 0), new Date(2026, 2, 2, 21, 0));
+      expect(days(includeDeleted)).toEqual([['2026-03-02', 3600]]);
+    });
+
+    test.each([false, true])('splits a session at local midnight (includeDeleted=%s)', (includeDeleted) => {
+      insert(new Date(2026, 2, 2, 23, 0), new Date(2026, 2, 3, 0, 30));
+      expect(days(includeDeleted)).toEqual([['2026-03-02', 3600], ['2026-03-03', 1800]]);
+    });
+
+    test.each([false, true])('handles the 23-hour daylight saving day (includeDeleted=%s)', (includeDeleted) => {
+      insert(new Date(2026, 2, 7, 23, 0), new Date(2026, 2, 9, 1, 0));
+      expect(days(includeDeleted)).toEqual([['2026-03-07', 3600], ['2026-03-08', 23 * 3600], ['2026-03-09', 3600]]);
+    });
+  });
+
   describe('get', () => {
     test('returns empty array when no sessions exist', () => {
       const result = service.get();

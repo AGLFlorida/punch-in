@@ -106,7 +106,7 @@ export class DB {
 
 
 
-function createScema(db: PunchinDatabase): PunchinDatabase {
+export function createScema(db: PunchinDatabase): PunchinDatabase {
   if (process.env.ENV == 'development') {
     console.log('[DEBUG:CREATE SCEHEMA]', 'Called create schema'); 
   }
@@ -292,10 +292,10 @@ function createScema(db: PunchinDatabase): PunchinDatabase {
           AND s.is_active = 1
       ),
 
-      -- one row per calendar day touched
+      -- one row per local calendar day touched
       expanded(day, id, task_id, start_s, end_s, break_s) AS (
         SELECT
-          DATE(start_s, 'unixepoch') AS day,
+          DATE(start_s, 'unixepoch', 'localtime') AS day,
           id, task_id, start_s, end_s, break_s
         FROM normalized
         UNION ALL
@@ -303,7 +303,7 @@ function createScema(db: PunchinDatabase): PunchinDatabase {
           DATE(DATETIME(day, '+1 day')) AS day,
           id, task_id, start_s, end_s, break_s
         FROM expanded
-        WHERE DATETIME(day, '+1 day') < DATE(end_s, 'unixepoch', '+1 day')
+        WHERE DATETIME(day, '+1 day') < DATE(end_s, 'unixepoch', 'localtime', '+1 day')
       ),
 
       -- clamp to that day's [00:00, 24:00) window, all in SECONDS (INTEGER)
@@ -313,8 +313,8 @@ function createScema(db: PunchinDatabase): PunchinDatabase {
           task_id,
           day,
           -- midnight of this day in seconds
-          CAST(STRFTIME('%s', day) AS INTEGER)              AS day_start_s,
-          CAST(STRFTIME('%s', DATETIME(day, '+1 day')) AS INTEGER) AS day_end_s,
+          CAST(STRFTIME('%s', day, 'utc') AS INTEGER)              AS day_start_s,
+          CAST(STRFTIME('%s', day, '+1 day', 'utc') AS INTEGER) AS day_end_s,
           start_s,
           end_s,
           break_s
@@ -328,7 +328,7 @@ function createScema(db: PunchinDatabase): PunchinDatabase {
           MAX(start_s, day_start_s) AS seg_start,
           MIN(end_s,   day_end_s)   AS seg_end,
           -- Deduct break only on the first day of the session to avoid double-counting
-          CASE WHEN DATE(start_s, 'unixepoch') = day THEN break_s ELSE 0 END AS day_break_s
+          CASE WHEN DATE(start_s, 'unixepoch', 'localtime') = day THEN break_s ELSE 0 END AS day_break_s
         FROM per_day
       ),
       raw_totals AS (
