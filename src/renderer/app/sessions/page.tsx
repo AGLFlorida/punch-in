@@ -194,8 +194,9 @@ export default function SessionsPage() {
       <div className="content">
         {/* Filters */}
         <div className="row" style={{ marginBottom: 16, alignItems: 'center' }}>
-          <label style={{ marginBottom: 0, marginRight: 8 }}>Company:</label>
+          <label htmlFor="sessions-company" style={{ marginBottom: 0, marginRight: 8 }}>Company:</label>
           <select
+            id="sessions-company"
             value={selectedCompany}
             onChange={(e) => setSelectedCompany(e.target.value)}
             style={{ width: 'auto', minWidth: 200 }}
@@ -206,9 +207,10 @@ export default function SessionsPage() {
             ))}
           </select>
 
-          <label style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Date:</label>
+          <label htmlFor="sessions-date" style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Date:</label>
           <input
             type="date"
+            id="sessions-date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             style={{ width: 'auto' }}

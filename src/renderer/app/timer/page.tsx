@@ -188,11 +188,19 @@ export default function TimerPage() {
   const pomodoroAlertShown = useRef<boolean>(false);
   const pomodoroBreakStartTs = useRef<number | null>(null);
 
-  const projectNames = useRef<ProjectNames>({});
+  const projectNames = useMemo<ProjectNames>(
+    () => Object.fromEntries(projects.filter((p) => p.id).map((p) => [p.id, p.name])),
+    [projects],
+  );
+  // The ref gives handlers the latest task synchronously; the state copy is what render reads.
   const currentTask = useRef<TaskModel>(null);
+  const [renderedTask, setRenderedTask] = useState<TaskModel | null>(null);
   const setCurrentTask = (t: TaskModel) => {
     currentTask.current = t;
+    setRenderedTask(t);
   }
+  // Upper bound for the end-time input. Held in state so render stays pure.
+  const [nowMs, setNowMs] = useState<number>(0);
   // Tracks whether the initial async load has completed so the persistence
   // effect does not overwrite localStorage before the restore has run.
   const initialLoadDone = useRef(false);
@@ -249,10 +257,6 @@ export default function TimerPage() {
         });
         setTasks(deduped);
 
-        p.forEach((p: ProjectModel) => {
-          if (p.id && projectNames.current) projectNames.current[p.id] = p.name;
-        })
-
         // Restore timer state if a session is running; fall back to localStorage
         if (typeof window !== 'undefined' && window.tp?.getState) {
           const state = await window.tp.getState();
@@ -295,6 +299,7 @@ export default function TimerPage() {
       // Show date and time but omit seconds
       const formatted = fmtWallClock(now.getTime()).replace(/:\d\d$/, '');
       setWallClock(formatted);
+      setNowMs(now.getTime());
     };
 
     // Initial update
@@ -362,6 +367,7 @@ export default function TimerPage() {
             try {
               const row = await window.tp.getLastClosedSession();
               if (row && row.id && row.end_time) {
+                setNowMs(Date.now());
                 setLastStoppedSession({ id: row.id, startTs: row.start_time, endTs: row.end_time });
                 setEditEndTime(epochMsToDatetimeLocal(row.end_time));
                 setEditEndTimeError(null);
@@ -619,17 +625,17 @@ export default function TimerPage() {
     }
 
     // is this a new task?
-    if (newTask && taskName.trim() && currentTask.current?.project_id && currentTask.current?.project_id > -1) {
+    if (newTask && taskName.trim() && renderedTask?.project_id && renderedTask.project_id > -1) {
       return true;
     }
 
     // are we adding a session to an existing task?
-    if (currentTask.current?.id && tasks.length > 0) {
+    if (renderedTask?.id && tasks.length > 0) {
       return true;
     }
 
     return false;
-  }, [taskNameError, taskName, newTask, currentTask.current?.project_id, currentTask.current?.id, tasks.length]);
+  }, [taskNameError, taskName, newTask, renderedTask, tasks.length]);
 
   // useEffect(() => {
   //   console.log("current task:", JSON.stringify(currentTask));
@@ -723,17 +729,18 @@ export default function TimerPage() {
 
       <div className="content">
         <section>
-          <label>Task</label>
+          <label htmlFor="timer-task">Task</label>
           <div style={{ display: 'grid', gap: 8 }}>
             <div className="row" style={{ alignItems: 'center' }}>
               <select
+                id="timer-task"
                 value={selectedTaskId}
                 onChange={(e) => { setSelectedTaskId(e.target.value === '' ? '' : Number(e.target.value)); onTaskChange(e.target.value); }}
                 style={{ flex: 2, minWidth: 100 }}
               >
                 <option value="">Select a task</option>
                 {tasks.length > 0 && tasks.map((t, idx) => (
-                  <option key={t.id !== undefined ? `${t.id}-${t.name}` : `task-${idx}`} value={t.id}>({(t?.project_id ? projectNames.current[t.project_id] : "No Project") + ") " + t.name}</option>
+                  <option key={t.id !== undefined ? `${t.id}-${t.name}` : `task-${idx}`} value={t.id}>({(t?.project_id ? projectNames[t.project_id] : "No Project") + ") " + t.name}</option>
                 ))}
               </select>
               { newTask &&
@@ -777,8 +784,9 @@ export default function TimerPage() {
 
         { newTask && 
           <section>
-            <label>Project</label>
+            <label htmlFor="timer-project">Project</label>
             <select 
+              id="timer-project"
               value={selectedProjectId}
               onChange={(e) => { setSelectedProjectId(e.target.value === '' ? '' : Number(e.target.value)); onProjectSelect(Number(e.target.value)); }}
               disabled={!newTask}
@@ -802,13 +810,15 @@ export default function TimerPage() {
 
         {lastStoppedSession && !isRunning && (
           <section aria-label="Correct end time">
-            <label>Correct end time</label>
+            <label htmlFor="timer-end-time">Correct end time</label>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <input
+                id="timer-end-time"
                 type="datetime-local"
                 value={editEndTime}
                 min={epochMsToDatetimeLocal(lastStoppedSession.startTs + 1000)}
-                max={epochMsToDatetimeLocal(Date.now())}
+                max={epochMsToDatetimeLocal(nowMs)}
+                onFocus={() => setNowMs(Date.now())}
                 onChange={(e) => {
                   setEditEndTime(e.target.value);
                   setEditEndTimeError(null);

@@ -42,7 +42,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
-    "@eslint/js": "^9.36.0",
+    "@eslint/js": "^10.0.1",
     "@next/eslint-plugin-next": "^16.4.5",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.0",
@@ -52,21 +52,26 @@
     "@types/node": "^24.6.1",
     "@types/react": "^19.2.0",
     "electron": "^45.3.2",
-    "eslint": "^9.36.0",
-    "eslint-config-next": "^16.4.6",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^16.4.0",
     "jest-environment-jsdom": "^30.2.0",
     "jiti": "^2.6.1",
     "ts-jest": "^29.4.4",
     "typescript-eslint": "^8.45.0"
   },
-  "packageManager": "npm@10.9.2",
+  "packageManager": "npm@11.20.0",
   "allowScripts": {
     "@parcel/watcher": true,
     "better-sqlite3": true,
-    "electron": true
+    "electron": true,
+    "fsevents@2.3.3": true
   },
   "overrides": {
-    "glob": "^13.0.6"
+    "glob": "^14",
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    },
+    "minimatch": "^11.0.8"
   }
 }
