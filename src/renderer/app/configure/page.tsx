@@ -131,14 +131,6 @@ export default function ConfigurePage() {
     };
   }, [registerGuard, unregisterGuard]);
 
-  useEffect(() => {
-    loadSelectables();
-    // Load persisted rounding preference
-    if (typeof window !== 'undefined') {
-      setRoundToNearest15(localStorage.getItem(ROUND_15_KEY) === 'true');
-    }
-  }, []);
-
   // Load pomodoro mode from localStorage on mount
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -263,6 +255,14 @@ export default function ConfigurePage() {
 
       return { companies: cos, projects: projs };
   }
+
+  useEffect(() => {
+    loadSelectables();
+    // Load persisted rounding preference
+    if (typeof window !== 'undefined') {
+      setRoundToNearest15(localStorage.getItem(ROUND_15_KEY) === 'true');
+    }
+  }, []);
 
   const onSave = async () => {
     // Block save when unassigned projects exist to prevent silent data loss.

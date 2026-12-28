@@ -152,8 +152,9 @@ export default function ReportsPage() {
             Show deleted
           </label>
 
-          <label style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Company:</label>
+          <label htmlFor="reports-company" style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Company:</label>
           <select
+            id="reports-company"
             value={selectedCompany}
             onChange={(e) => setSelectedCompany(e.target.value)}
             style={{ width: 'auto', minWidth: 200 }}
@@ -164,9 +165,10 @@ export default function ReportsPage() {
             ))}
           </select>
 
-          <label style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Date:</label>
+          <label htmlFor="reports-date" style={{ marginBottom: 0, marginLeft: 16, marginRight: 8 }}>Date:</label>
           <input
             type="date"
+            id="reports-date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
             style={{ width: 'auto' }}

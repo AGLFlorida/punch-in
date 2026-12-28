@@ -3,6 +3,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 import { defineConfig } from "eslint/config";
 import next from "@next/eslint-plugin-next";
+import reactHooks from "eslint-plugin-react-hooks";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 
 export default defineConfig([
   { 
@@ -20,6 +22,14 @@ export default defineConfig([
     rules: {
       ...next.configs["core-web-vitals"].rules,
       "@next/next/no-html-link-for-pages": "off"
+    }
+  },
+  {
+    files: ["src/**/*.{js,jsx,ts,tsx}"],
+    extends: [reactHooks.configs.flat.recommended, jsxA11y.flatConfigs.recommended],
+    rules: {
+      // Advisory only: loading localStorage and IPC data in effects is an established pattern here.
+      "react-hooks/set-state-in-effect": "warn"
     }
   },
   {
