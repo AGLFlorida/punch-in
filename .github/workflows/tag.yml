@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (e.g. 1.2.3, no v prefix)'
+        description: 'Version to release (e.g. 1.2.3 or 1.2.3-b.4, no v prefix)'
         required: true
         type: string
 
@@ -36,7 +36,12 @@ jobs:
           set -euo pipefail
           VERSION="${{ inputs.version }}"
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid version format: $VERSION (expected e.g. 1.2.3 or 1.2.3-b4, no v prefix)"
+            echo "::error::Invalid version format: $VERSION (expected e.g. 1.2.3 or 1.2.3-b.4, no v prefix)"
+            exit 1
+          fi
+          # Semver compares "b10" as text, so it sorts below "b9". Require "b.10".
+          if [[ "$VERSION" =~ -(.*[.-])?[A-Za-z]+[0-9]+([.-]|$) ]]; then
+            echo "::error::Invalid pre-release: $VERSION (separate the number with a dot, e.g. 1.2.3-b.4)"
             exit 1
           fi
           echo "::notice::Releasing version: $VERSION"
@@ -46,6 +51,13 @@ jobs:
           else
             echo "is_prerelease=false" >> $GITHUB_OUTPUT
           fi
+
+      # The release tag is the source of truth for the version. This edit is never
+      # committed; it only affects what is built later in this job.
+      - name: Stamp version
+        env:
+          NEW_VERSION: ${{ steps.validate_version.outputs.new_version }}
+        run: npm version "$NEW_VERSION" --no-git-tag-version --allow-same-version
 
       - name: Check for tag conflicts
         env:
